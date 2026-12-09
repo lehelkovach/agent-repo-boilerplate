@@ -19,6 +19,14 @@ LEGACY_FILES = (
     Path(".AGENT/dev-notes.md"),
 )
 LEGACY_MARKER = "#### Below: Repository-Specific Directions"
+# Sections the 2.1 AGENTS.md template has; a preserved AGENTS.md is told which it lacks.
+AGENTS_SECTIONS = (
+    "Authority",
+    "Definition of done",
+    "Evidence and honesty",
+    "Outcome check",
+    "Handoff",
+)
 
 
 @dataclass(frozen=True)
@@ -56,6 +64,21 @@ def migrated_instructions(legacy_agent: Path) -> str:
     )
 
 
+def missing_sections(agents: Path) -> list[str]:
+    if not agents.is_file() or agents.is_symlink():
+        return []
+    headings = {
+        line.lstrip("#").strip().lower()
+        for line in read_text(agents).splitlines()
+        if line.startswith("## ")
+    }
+    return [
+        name
+        for name in AGENTS_SECTIONS
+        if not any(heading.startswith(name.lower()) for heading in headings)
+    ]
+
+
 def plan(target: Path) -> list[Action]:
     target = target.resolve()
     if not target.is_dir():
@@ -76,14 +99,12 @@ def plan(target: Path) -> list[Action]:
                 and read_text(destination) == content
             ):
                 continue
-            actions.append(
-                Action(
-                    "preserve",
-                    source,
-                    destination,
-                    detail="existing content differs; manual merge required",
-                )
-            )
+            detail = "existing content differs; manual merge required"
+            if relative == Path("AGENTS.md"):
+                missing = missing_sections(destination)
+                if missing:
+                    detail += "; missing sections: " + ", ".join(missing)
+            actions.append(Action("preserve", source, destination, detail=detail))
         else:
             actions.append(Action("write", source, destination, content=content))
 

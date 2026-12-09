@@ -14,6 +14,10 @@ REQUIRED = (
     Path(".AGENT/RUNBOOK.md"),
     Path(".AGENT/handoffs/HANDOFF-TEMPLATE.md"),
     Path(".AGENT/reports/README.md"),
+    Path(".AGENT/changes/README.md"),
+    Path(".AGENT/changes/CHANGE-TEMPLATE.md"),
+    Path(".AGENT/scripts/assemble_changes.py"),
+    Path(".AGENT/scripts/check.py"),
     Path(".cursor/rules/agent-conventions.mdc"),
 )
 FORBIDDEN_PHRASES = (
@@ -22,6 +26,15 @@ FORBIDDEN_PHRASES = (
     "SLACK_WEBHOOK_URL",
     "start a replacement agent",
 )
+AGENTS_SECTIONS = (
+    "## Authority",
+    "## Definition of done",
+    "## Evidence and honesty",
+    "## Outcome check",
+    "## Handoff",
+)
+# The template must leave room inside the installed budget for the project's own rules.
+TEMPLATE_WORD_LIMIT = 600
 
 
 def validate(root: Path, source_template: bool) -> list[str]:
@@ -45,6 +58,14 @@ def validate(root: Path, source_template: bool) -> list[str]:
         content = agents.read_text(encoding="utf-8")
         if "{{REPOSITORY_NAME}}" not in content:
             errors.append("source AGENTS.md is missing {{REPOSITORY_NAME}} placeholder")
+        for heading in AGENTS_SECTIONS:
+            if heading not in content:
+                errors.append(f"source AGENTS.md is missing section: {heading}")
+        words = len(content.split())
+        if words > TEMPLATE_WORD_LIMIT:
+            errors.append(
+                f"source AGENTS.md has {words} words; keep it under {TEMPLATE_WORD_LIMIT}"
+            )
     return errors
 
 

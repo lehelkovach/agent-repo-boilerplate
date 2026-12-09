@@ -32,6 +32,10 @@ git diff --check
 The installer must remain dry-run by default, idempotent, standard-library only, and safe
 for repositories that already contain `AGENTS.md` or legacy `.AGENT/` files.
 
+Record each user-visible change in `CHANGELOG.md` and, when the installed layout or
+behaviour changes, in `README.md` and a `docs/MIGRATION_*.md` note. The installed
+`AGENTS.md` template must stay within the word limit in `scripts/validate_template.py`.
+
 ## Scope boundary
 
 This project is an initializer and migration utility, not an orchestration runtime. Do not
@@ -46,5 +50,6 @@ required external task-management dependency.
   `scripts/apply_template.py`, which defaults to a dry run; pass `--apply` to write files.
   Exercise it end to end against a throwaway directory, e.g.
   `python3 scripts/apply_template.py /tmp/target --apply` then
-  `python3 scripts/validate_template.py /tmp/target`.
+  `python3 scripts/validate_template.py /tmp/target` and
+  `python3 /tmp/target/.AGENT/scripts/check.py /tmp/target`.
 - Lint/test/whitespace checks are the three commands under `## Verification` above.
