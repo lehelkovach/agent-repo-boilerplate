@@ -49,7 +49,7 @@ record.
 1. Create or claim an issue/task with acceptance criteria and owned file scope.
 2. Create a dedicated branch and worktree.
 3. Commit coherent increments and keep verification in the issue or PR.
-4. Use a uniquely named `.AGENT/handoffs/<issue>-<task>.md` only if continuity is needed
+4. Use a uniquely named `.AGENT/handoffs/<task>.md` only if continuity is needed
    before a PR exists.
 5. Merge through a PR and remove temporary handoffs after their state is durable elsewhere.
 

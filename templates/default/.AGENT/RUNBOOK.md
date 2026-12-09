@@ -1,23 +1,12 @@
 # Agent Runbook
 
-Use this file for short, stable operational guidance shared across sessions. Repository
-policy belongs in the nearest `AGENTS.md`; active work belongs in an issue or task.
+Short, stable operational notes that do not belong in `AGENTS.md`. Policy and the steps of
+a job are in `AGENTS.md`; release commands are in `.AGENT/changes/README.md`; active work
+belongs in an issue or pull request. Never write a secret's value here, only its name.
 
-## Start of a session
+## Project notes
 
-1. Read the applicable `AGENTS.md` files and the current task.
-2. Inspect the branch, working tree, recent commits, and related pull request.
-3. Confirm acceptance criteria, owned file scope, and verification commands.
-4. Resume from task or PR evidence. Read a task-specific handoff only when one exists.
-
-## End of a session
-
-1. Run and record the relevant verification.
-2. Commit coherent work when the workflow permits it.
-3. Update the issue or pull request with state, evidence, blockers, and next action.
-4. If no issue or pull request exists yet and continuity is needed, create one uniquely
-   named file under `.AGENT/handoffs/` from the template.
-5. If the session audited, diagnosed, measured or reviewed something, write it as
-   `.AGENT/reports/YYYY-MM-DD-<slug>.md` and index it in `.AGENT/reports/README.md`.
-
-Do not add run-once queues, global activity logs, or live messaging configuration here.
+- How to run the project: [fill: command, or delete this line]
+- How to run its tests: [fill: command]
+- Where the running product's logs or records are: [fill: location, or "not deployed yet"]
+- Accounts and secrets it needs, by name: [fill: names, or "none"]

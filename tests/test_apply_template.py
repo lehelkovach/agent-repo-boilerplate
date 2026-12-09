@@ -119,7 +119,7 @@ class InstallerTests(unittest.TestCase):
             content = readme.read_text(encoding="utf-8")
             self.assertIn("YYYY-MM-DD-<slug>.md", content)
             self.assertIn("## Index", content)
-            for name in ("AGENTS.md", ".AGENT/RUNBOOK.md", ".cursor/rules/agent-conventions.mdc"):
+            for name in ("AGENTS.md", ".cursor/rules/agent-conventions.mdc"):
                 self.assertIn(".AGENT/reports/", (target / name).read_text(encoding="utf-8"))
 
             readme.unlink()
