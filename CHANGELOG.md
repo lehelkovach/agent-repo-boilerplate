@@ -12,7 +12,15 @@
   change-note fields, the `AGENTS.md` budget and, optionally, a status document.
 - Installer: for a preserved `AGENTS.md`, names the 2.1 sections it lacks. Upgrading a 2.0
   install adds only the missing files.
-- Shorter `RUNBOOK.md` and Cursor rule.
+- `check.py` lists `[fill: ...]` items left in `AGENTS.md` and `RUNBOOK.md` as UNFILLED
+  (exit 3 when nothing else fails), flags unfilled note fields, and with `--handoffs` lists
+  handoff files committed on every branch.
+- Change notes have an optional `Visible to users` field; `no` puts a note under
+  "Internal" in the release entry. The template asks for tests by name, not totals.
+- One handoff file name, `.AGENT/handoffs/<task>.md`, committed on the task's branch;
+  release steps (owner chooses the version, assemble on a release branch, then tag) in
+  `.AGENT/changes/README.md`; integration-branch test run before merging parallel work.
+- `RUNBOOK.md` reduced to project notes; shorter Cursor rule.
 - Documentation: README rewritten for first-time readers, `docs/WHY.md`,
   `docs/MIGRATION_V2_0_TO_V2_1.md`.
 

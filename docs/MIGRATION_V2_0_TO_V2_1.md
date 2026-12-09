@@ -11,8 +11,10 @@ in [WHY.md](WHY.md).
 | A word budget in the first comment of `AGENTS.md` (1000 words) | Keeps the file every session reads short |
 | `.AGENT/changes/README.md`, `.AGENT/changes/CHANGE-TEMPLATE.md` | One note per change instead of edits to a shared changelog |
 | `.AGENT/scripts/assemble_changes.py` | Builds a changelog entry from the notes at release; prints unless `--write` |
-| `.AGENT/scripts/check.py` | Read-only check: conflict markers, report index, note fields, `AGENTS.md` budget, optional status document |
-| Shorter `.AGENT/RUNBOOK.md` and `.cursor/rules/agent-conventions.mdc` | Mention change notes and the check; drop steps agents follow unprompted |
+| `.AGENT/scripts/check.py` | Read-only check: conflict markers, report index, note fields, `AGENTS.md` budget, `[fill: ...]` items left (exit 3), optional status document, and `--handoffs` to list handoffs on every branch |
+| Fill-in items written `[fill: ...]` | Distinguishable from file-name patterns such as `<slug>` and `<task>`, so the check can find them |
+| One handoff name, `.AGENT/handoffs/<task>.md`, committed on the task's branch | One form everywhere; the handoff template drops the commit-hash field |
+| `.AGENT/RUNBOOK.md` reduced to project notes; shorter Cursor rule | The start and end steps were repeating `AGENTS.md` |
 
 ## Upgrade
 
@@ -38,7 +40,9 @@ Then, by hand:
    uses 1000 words.
 3. If you never edited the 2.0 `RUNBOOK.md` or Cursor rule, you can replace them with the 2.1
    versions from `templates/default/`; otherwise merge what you want.
-4. Run `python3 .AGENT/scripts/check.py` and fix what it reports.
+4. Run `python3 .AGENT/scripts/check.py` and fix what it reports. Exit 3 means only
+   `[fill: ...]` items are left; your preserved 2.0 files have none, so it is reported only
+   for sections you copied in and have not filled.
 5. From now on, add a change note per change instead of editing your changelog. An existing
    `CHANGELOG.md` is kept; assembled entries are inserted under its first heading.
 

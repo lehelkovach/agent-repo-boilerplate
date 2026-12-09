@@ -11,7 +11,7 @@ repository instructions as the downstream template.
   branches unless explicitly instructed.
 - Keep durable repository guidance in `AGENTS.md`. Keep active task ownership and
   acceptance criteria in an issue, and verification evidence in the PR.
-- Create one `.AGENT/handoffs/<issue>-<task>.md` file only when another session needs
+- Create one `.AGENT/handoffs/<task>.md` file only when another session needs
   continuity before a PR exists. Never use a shared append-only activity log.
 - Write every audit, diagnosis, measurement or review to
   `.AGENT/reports/YYYY-MM-DD-<slug>.md` and index it in `.AGENT/reports/README.md`. The

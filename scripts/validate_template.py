@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import re
 from pathlib import Path
 
 
@@ -33,6 +34,9 @@ AGENTS_SECTIONS = (
     "## Outcome check",
     "## Handoff",
 )
+# One handoff file name everywhere in the template.
+HANDOFF_NAME = re.compile(r"\.AGENT/handoffs/(<[^>]+>[^`\s)]*)")
+HANDOFF_FORM = "<task>.md"
 # The template must leave room inside the installed budget for the project's own rules.
 TEMPLATE_WORD_LIMIT = 600
 
@@ -66,6 +70,13 @@ def validate(root: Path, source_template: bool) -> list[str]:
             errors.append(
                 f"source AGENTS.md has {words} words; keep it under {TEMPLATE_WORD_LIMIT}"
             )
+    if source_template:
+        for path in sorted(p for p in root.rglob("*") if p.suffix in {".md", ".mdc"}):
+            for name in HANDOFF_NAME.findall(path.read_text(encoding="utf-8")):
+                if name != HANDOFF_FORM:
+                    errors.append(
+                        f"{path.relative_to(root)} names a handoff {name}; use {HANDOFF_FORM}"
+                    )
     return errors
 
 

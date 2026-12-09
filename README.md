@@ -53,18 +53,18 @@ gives each lesson with what happened, what the convention does and what it costs
 ```text
 AGENTS.md                          rules every session reads: authority, done, evidence, outcome check, handoff
 .AGENT/
-  RUNBOOK.md                       stable operational notes: how to run the project, where its logs are
+  RUNBOOK.md                       project notes: how to run it and its tests, where its logs are
   changes/
     README.md                      how change notes work
     CHANGE-TEMPLATE.md             copy this to YYYY-MM-DD-<slug>.md, one note per change
     archive/<version>/             notes already assembled into a release (created at release)
   handoffs/
-    HANDOFF-TEMPLATE.md            copy this only when work must pass to another session before a pull request exists
+    HANDOFF-TEMPLATE.md            copy to <task>.md on the task's branch when unfinished work passes to another session
   reports/
     README.md                      rules and index for audits, diagnoses, measurements and reviews
   scripts/
     assemble_changes.py            turns change notes into a changelog entry (prints unless --write)
-    check.py                       read-only check of the files above; exits 1 on any problem
+    check.py                       read-only check of the files above; exit 0 pass, 1 problem, 3 fill-ins left
 .cursor/
   rules/
     agent-conventions.mdc          short pointer for Cursor, which reads its own rules directory
@@ -84,10 +84,14 @@ python3 agent-repo-boilerplate/scripts/apply_template.py /path/to/your/repo --ap
 python3 agent-repo-boilerplate/scripts/validate_template.py /path/to/your/repo       # all files present
 ```
 
-The preview prints one line per file: `WRITE` for a file it would create, `PRESERVE` for an
-existing file whose content differs (it is left alone and you merge by hand), and nothing for
-a file that is already identical. Running `--apply` a second time prints
-`No changes required.`
+The preview prints one line per file: `DRY-RUN WRITE` for a file it would create,
+`DRY-RUN PRESERVE` for an existing file whose content differs (it is left alone and you merge
+by hand), and nothing for a file that is already identical. With `--apply` the same lines
+start with `APPLY`. Running `--apply` a second time prints `No changes required.`
+
+Then commit the installed files on a branch and merge them like any other change, with one
+change note marked `Visible to users: no`. A fresh install makes `check.py` exit 3 and list
+each `[fill: ...]` item until you fill them in (next section).
 
 **Upgrading.** Run the same two commands against a repository that already has an earlier
 version. Missing files are added; every existing file you have edited is preserved. For a
@@ -98,40 +102,69 @@ preserved `AGENTS.md` the installer names the sections it lacks, for example
 
 ## Adapt it: what to fill in first
 
-Open the installed `AGENTS.md` and replace the `<angle-bracket>` items. In order of value:
+Open the installed `AGENTS.md` and replace every `[fill: ...]` item, then delete the
+comment at the top that tells you to. Names in angle brackets, such as `<slug>` and `<task>`,
+are file-name patterns and stay as they are. In order of value:
 
 1. **Authority.** What an agent may do without asking (commit, open pull requests, merge on
    a green run, deploy to staging) and what always needs your own words. The second list
    ships with sending, spending, deleting, publishing and production changes; add what is
    specific to you.
-2. **Definition of done.** Put your real full-test command in place of `<command>`.
+2. **Definition of done.** Put your real full-test command in place of
+   `[fill: full test command]`.
 3. **Outcome check.** Where the product runs, what to read there, and how often. Write
    "not deployed yet" if that is the truth.
-4. `.AGENT/RUNBOOK.md` "Project notes": how to run the project and where its logs are.
+4. `.AGENT/RUNBOOK.md`: how to run the project and its tests, and where its logs are.
 
 Keep `AGENTS.md` within the budget in its first comment (1000 words; the template uses
-about half). To change the budget, edit the number in that comment; `check.py` reads it.
+about 600). To change the budget, edit the number in that comment; `check.py` reads it.
 Leave out step-by-step tool instructions a current coding agent follows unprompted.
+
+**What a small or solo repository can skip.** Authority, the definition of done and change
+notes are the core. You can delete the Cursor rule if nobody uses Cursor, leave
+`.AGENT/reports/` empty until you measure something, write "not deployed yet" under the
+outcome check until there is a deployment, and keep `RUNBOOK.md` to the two or three
+commands you would otherwise repeat. Handoffs are only for work that stops unfinished.
 
 ## A normal day
 
 - **Start of a session.** The agent reads `AGENTS.md`, the task, and any handoff or report
-  that concerns it. Nothing else is required reading.
-- **During a change.** It works on its own branch, writes the failing test first, and adds
-  one note, `.AGENT/changes/YYYY-MM-DD-<slug>.md`, filled from `CHANGE-TEMPLATE.md`: what
-  changed, why, how it was verified, and what a user or operator must do. Any audit or
-  measurement becomes a dated file under `.AGENT/reports/` with a row in its index. Before
-  finishing it runs `python3 .AGENT/scripts/check.py`, which fails on a conflict marker, a
-  report missing from the index or an indexed report that does not exist, a note with an
-  empty field, or an `AGENTS.md` over budget.
-- **At a release.** `python3 .AGENT/scripts/assemble_changes.py --version 1.4.0` prints the
-  changelog entry, with an "Action required" list first. Add `--write` to put it at the top
-  of `CHANGELOG.md` and move the notes to `.AGENT/changes/archive/1.4.0/`. Then do the
-  outcome check where the product runs.
-- **Handing off.** State belongs in the issue or pull request. If the session ends before
-  either exists, copy `.AGENT/handoffs/HANDOFF-TEMPLATE.md` to a file named for the task.
+  that concerns it. Handoffs live on their task branches, not on the main branch, so to
+  find open work from any branch run `python3 .AGENT/scripts/check.py --handoffs` (lists
+  each `.AGENT/handoffs/<task>.md` on every local and remote-tracking branch), or
+  `git branch -a` and `git log --all --stat -- .AGENT/handoffs`.
+- **During a change.** It works on its own branch and writes the failing test first. When
+  the change works it adds one note, `.AGENT/changes/YYYY-MM-DD-<slug>.md`, filled from
+  `CHANGE-TEMPLATE.md`: what changed, why, which tests or command verified it, what a user
+  or operator must do, and whether users can see it. Any audit or measurement becomes a
+  dated file under `.AGENT/reports/` with a row in its index. Before asking for a merge
+  while other branches are open, it combines them on an integration branch (not the main
+  branch) and runs the full test run there, because branches that pass alone can still
+  conflict together. Before finishing it runs `python3 .AGENT/scripts/check.py`.
+- **Handing off.** The task record is the issue or pull request; with no tracker, it is the
+  branch and its change note. Work that stops unfinished gets a handoff: copy
+  `.AGENT/handoffs/HANDOFF-TEMPLATE.md` to `.AGENT/handoffs/<task>.md`, commit it on the
+  task's branch, and name that branch in the issue or the message to the next person. A
+  session ends with its work committed and pushed; a branch may end red only if its handoff
+  names the failing test. Once the change note records the result, the handoff is removed
+  in a commit on that branch, which is not "deleting data": it stays in the history.
+- **At a release.** The owner chooses the version. On a release branch made from the main
+  branch, `python3 .AGENT/scripts/assemble_changes.py --version 1.4.0 --write` puts the
+  entry at the top of `CHANGELOG.md` (that heading is where the version is recorded) and
+  moves the notes to `.AGENT/changes/archive/1.4.0/`. Commit both on the release branch and
+  merge it; the owner then tags the merge commit `1.4.0`. Without `--write` (and without
+  `--version`) the script only prints a preview. Then do the outcome check where the
+  product runs. The full steps are in the installed `.AGENT/changes/README.md`.
 
-Run the check in CI if you like; it only reads:
+**What `check.py` checks, and what it does not.** It fails (exit 1) on a conflict marker in
+`AGENTS.md`, `CLAUDE.md`, `.AGENT/**/*.md` or the Cursor rules; a report missing from the
+index or an indexed report that does not exist; a change note with an empty or unfilled
+field; and an `AGENTS.md` over its budget. With no failures but `[fill: ...]` items left in
+`AGENTS.md` or `RUNBOOK.md`, it lists each as `UNFILLED` and exits 3. It checks only the shape
+of these convention files. It does not run your tests, look at uncommitted work, or know
+whether a branch is green; the definition of done covers that.
+
+Run the check in CI if you like; it only reads, and both exit 1 and exit 3 fail the step:
 
 ```yaml
 - run: python3 .AGENT/scripts/check.py

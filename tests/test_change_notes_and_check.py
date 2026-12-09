@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 import tempfile
@@ -34,6 +35,16 @@ def install(target: Path) -> subprocess.CompletedProcess[str]:
     return run(sys.executable, str(INSTALLER), str(target), "--apply")
 
 
+FILL = re.compile(r"\[fill:[^\]]*\]")
+
+
+def fill_in(root: Path) -> None:
+    """Replace every fill-in placeholder, as a maintainer adapting the template would."""
+    for relative in ("AGENTS.md", ".AGENT/RUNBOOK.md"):
+        path = root / relative
+        path.write_text(FILL.sub("filled in", path.read_text(encoding="utf-8")), encoding="utf-8")
+
+
 def write_note(root: Path, slug: str, title: str, what: str = "Added a thing.",
                action: str = "none", date: str = "2026-12-09") -> Path:
     path = root / ".AGENT" / "changes" / f"{date}-{slug}.md"
@@ -63,6 +74,44 @@ class TemplateContentTests(unittest.TestCase):
         self.assertIn("May do without asking", content)
         self.assertIn("Always needs the owner's own words", content)
         self.assertIn("Length budget:", content)
+        self.assertIn("when the change works", content)
+        self.assertIn("commit it on the task's branch", content)
+        self.assertIn("only if a handoff names the failing test", content)
+        self.assertIn("removing your own finished handoff is not\n  deleting data", content)
+        self.assertIn("python3 .AGENT/scripts/check.py --handoffs", content)
+        self.assertIn("git log --all --stat -- .AGENT/handoffs", content)
+        self.assertIn("integration branch", content)
+        self.assertIn("without a tracker", content)
+        self.assertIn("then delete this comment", content)
+
+    def test_one_handoff_file_name_everywhere(self) -> None:
+        files = [ROOT / "README.md", ROOT / "AGENTS.md", ROOT / "docs/MIGRATION_V1_TO_V2.md"]
+        files += [p for p in TEMPLATE.rglob("*") if p.is_file() and p.suffix in {".md", ".mdc"}]
+        for path in files:
+            for name in re.findall(r"\.AGENT/handoffs/(<[^>]+>[^`\s)]*)", path.read_text(encoding="utf-8")):
+                self.assertEqual("<task>.md", name, path)
+
+    def test_handoff_template_names_branch_not_commit_hash(self) -> None:
+        content = (TEMPLATE / ".AGENT/handoffs/HANDOFF-TEMPLATE.md").read_text(encoding="utf-8")
+        self.assertNotIn("latest commit", content.lower())
+        self.assertNotIn("subject line", content)
+        self.assertIn("is not deleting data", content)
+
+    def test_change_notes_readme_says_when_to_add_a_note(self) -> None:
+        content = (TEMPLATE / ".AGENT/changes/README.md").read_text(encoding="utf-8")
+        self.assertIn("when the change works", content)
+        self.assertIn("handoff", content)
+        self.assertIn("The owner chooses the version", content)
+        self.assertIn("release branch", content)
+        self.assertIn("--version <version> --write", content)
+        template = (TEMPLATE / ".AGENT/changes/CHANGE-TEMPLATE.md").read_text(encoding="utf-8")
+        self.assertIn("Visible to users", template)
+        self.assertIn("not a total", template)
+
+    def test_runbook_does_not_repeat_agents_md(self) -> None:
+        content = (TEMPLATE / ".AGENT/RUNBOOK.md").read_text(encoding="utf-8")
+        self.assertNotIn("## Start of a session", content)
+        self.assertNotIn("## End of a change", content)
 
     def test_fresh_install_includes_change_notes_and_scripts(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -78,7 +127,16 @@ class TemplateContentTests(unittest.TestCase):
                 self.assertTrue((target / relative).is_file(), relative)
             run(sys.executable, str(VALIDATOR), str(target))
             result = check_repo(target)
+            self.assertEqual(3, result.returncode, result.stdout + result.stderr)
+            self.assertIn("UNFILLED: AGENTS.md:", result.stdout)
+            self.assertIn("UNFILLED: .AGENT/RUNBOOK.md:", result.stdout)
+            self.assertNotIn("FAIL", result.stdout)
+            fill_in(target)
+            result = check_repo(target)
             self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+            # File-name patterns such as <slug> and <task> are not fill-ins.
+            self.assertIn("<slug>", (target / "AGENTS.md").read_text(encoding="utf-8"))
+            self.assertIn("<task>", (target / "AGENTS.md").read_text(encoding="utf-8"))
 
 
 class AssembleTests(unittest.TestCase):
@@ -129,6 +187,21 @@ class AssembleTests(unittest.TestCase):
         self.assertTrue(path.is_file())
         self.assertFalse((self.root / "CHANGELOG.md").exists())
 
+    def test_print_without_version_previews_unreleased(self) -> None:
+        write_note(self.root, "a", "A")
+        result = assemble(self.root)
+        self.assertIn("## Unreleased", result.stdout)
+
+    def test_notes_not_visible_to_users_are_grouped_as_internal(self) -> None:
+        write_note(self.root, "visible", "Visible thing")
+        hidden = write_note(self.root, "tooling", "Install conventions")
+        hidden.write_text(hidden.read_text(encoding="utf-8") + "- **Visible to users:** no\n",
+                          encoding="utf-8")
+        out = assemble(self.root, "--version", "1.0.0").stdout
+        self.assertIn("### Internal", out)
+        self.assertLess(out.index("Visible thing"), out.index("### Internal"))
+        self.assertGreater(out.index("Install conventions"), out.index("### Internal"))
+
     def test_no_notes_is_reported(self) -> None:
         result = assemble(self.root, "--version", "1.0.0", check=False)
         self.assertIn("No change notes", result.stdout)
@@ -143,6 +216,7 @@ class ParallelBranchTests(unittest.TestCase):
             run("git", "config", "user.email", "tests@example.invalid", cwd=repository)
             run("git", "config", "user.name", "Boilerplate Tests", cwd=repository)
             install(repository)
+            fill_in(repository)
             run("git", "add", ".", cwd=repository)
             run("git", "commit", "-m", "Install boilerplate", cwd=repository)
 
@@ -173,6 +247,7 @@ class CheckTests(unittest.TestCase):
         self.root = Path(self._directory.name) / "project"
         self.root.mkdir()
         install(self.root)
+        fill_in(self.root)
 
     def tearDown(self) -> None:
         self._directory.cleanup()
@@ -227,6 +302,38 @@ class CheckTests(unittest.TestCase):
         write_note(self.root, "ph", "Placeholder", what="<what changed>")
         self.assertFails("missing or empty field: What changed")
 
+    def test_unfilled_placeholder_is_reported_and_real_problems_win(self) -> None:
+        runbook = self.root / ".AGENT/RUNBOOK.md"
+        runbook.write_text(runbook.read_text(encoding="utf-8") + "- [fill: log location]\n",
+                           encoding="utf-8")
+        result = check_repo(self.root)
+        self.assertEqual(3, result.returncode, result.stdout)
+        self.assertIn("UNFILLED: .AGENT/RUNBOOK.md:", result.stdout)
+        (self.root / ".AGENT/reports/2026-12-09-x.md").write_text("# X\n", encoding="utf-8")
+        result = check_repo(self.root)
+        self.assertEqual(1, result.returncode, result.stdout)
+        self.assertIn("UNFILLED", result.stdout)
+        self.assertIn("FAIL", result.stdout)
+
+    def test_instruction_comment_left_in_place_counts_as_unfilled(self) -> None:
+        agents = self.root / "AGENTS.md"
+        agents.write_text(agents.read_text(encoding="utf-8")
+                          + "<!-- [fill: replace every item like this one, then delete this comment] -->\n",
+                          encoding="utf-8")
+        result = check_repo(self.root)
+        self.assertEqual(3, result.returncode, result.stdout)
+        self.assertIn("then delete this comment", result.stdout)
+
+    def test_change_note_with_fill_placeholder_fails(self) -> None:
+        write_note(self.root, "fp", "Fill placeholder", what="[fill: what changed]")
+        self.assertFails("missing or empty field: What changed")
+
+    def test_change_note_with_unfilled_optional_field_fails(self) -> None:
+        note = write_note(self.root, "opt", "Optional")
+        note.write_text(note.read_text(encoding="utf-8")
+                        + "- **Visible to users:** [fill: yes or no]\n", encoding="utf-8")
+        self.assertFails("unfilled field: Visible to users")
+
     def test_agents_over_budget_fails(self) -> None:
         agents = self.root / "AGENTS.md"
         agents.write_text(agents.read_text(encoding="utf-8") + ("word " * 2000) + "\n", encoding="utf-8")
@@ -252,6 +359,44 @@ class CheckTests(unittest.TestCase):
         self.assertFails("2026-12-01-search", "--state-doc", "docs/state.md")
         result = check_repo(self.root, "--state-doc", "docs/state.md")
         self.assertNotIn("2026-12-05-export", result.stdout)
+
+
+class HandoffListingTests(unittest.TestCase):
+    def test_lists_handoffs_committed_on_other_branches(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            repository = Path(directory) / "repository"
+            repository.mkdir()
+            run("git", "init", "-b", "main", cwd=repository)
+            run("git", "config", "user.email", "tests@example.invalid", cwd=repository)
+            run("git", "config", "user.name", "Boilerplate Tests", cwd=repository)
+            install(repository)
+            fill_in(repository)
+            run("git", "add", ".", cwd=repository)
+            run("git", "commit", "-m", "Install boilerplate", cwd=repository)
+            run("git", "checkout", "-b", "task/42-login", cwd=repository)
+            (repository / ".AGENT/handoffs/42-login.md").write_text("# Handoff\n", encoding="utf-8")
+            run("git", "add", ".", cwd=repository)
+            run("git", "commit", "-m", "Handoff for 42", cwd=repository)
+            run("git", "checkout", "main", cwd=repository)
+            before = run("git", "status", "--porcelain", cwd=repository).stdout
+
+            result = check_repo(repository, "--handoffs")
+
+            self.assertEqual(0, result.returncode, result.stdout)
+            self.assertIn("HANDOFF: task/42-login: .AGENT/handoffs/42-login.md", result.stdout)
+            self.assertNotIn("HANDOFF-TEMPLATE.md", result.stdout)
+            self.assertEqual(before, run("git", "status", "--porcelain", cwd=repository).stdout)
+            self.assertNotIn("HANDOFF:", check_repo(repository).stdout)
+
+    def test_handoffs_mode_outside_git_is_a_note_not_a_failure(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "sample"
+            target.mkdir()
+            install(target)
+            fill_in(target)
+            result = check_repo(target, "--handoffs")
+            self.assertEqual(0, result.returncode, result.stdout)
+            self.assertIn("not a git repository", result.stdout)
 
 
 class UpgradeTests(unittest.TestCase):

@@ -34,7 +34,11 @@ def parse_note(path: Path) -> tuple[str, dict[str, str]]:
 
 
 def is_filled(value: str | None) -> bool:
-    return bool(value) and not re.fullmatch(r"<[^>]*>", value or "")
+    return (
+        bool(value)
+        and not re.fullmatch(r"<[^>]*>", value or "")
+        and "[fill:" not in (value or "")
+    )
 
 
 def note_paths(root: Path) -> list[Path]:
@@ -59,13 +63,20 @@ def build_entry(version: str, date: str, notes: list[tuple[str, dict[str, str]]]
         lines += ["### Action required", ""]
         lines += [f"- **{title}:** {action}" for title, action in actions]
         lines.append("")
-    lines += ["### Changes", ""]
-    for title, fields in notes:
-        lines.append(
-            f"- **{title}.** {fields['What changed']} Why: {fields['Why']} "
-            f"Verified by: {fields['Verified by']}"
-        )
-    return "\n".join(lines) + "\n"
+    def bullet(title: str, fields: dict[str, str]) -> str:
+        return (f"- **{title}.** {fields['What changed']} Why: {fields['Why']} "
+                f"Verified by: {fields['Verified by']}")
+
+    def internal(fields: dict[str, str]) -> bool:
+        return fields.get("Visible to users", "").strip().rstrip(".").lower() == "no"
+
+    visible = [bullet(t, f) for t, f in notes if not internal(f)]
+    hidden = [bullet(t, f) for t, f in notes if internal(f)]
+    if visible:
+        lines += ["### Changes", ""] + visible + [""]
+    if hidden:
+        lines += ["### Internal (not visible to users)", ""] + hidden + [""]
+    return "\n".join(lines).rstrip("\n") + "\n"
 
 
 def insert_entry(changelog: Path, entry: str) -> None:
